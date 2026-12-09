@@ -1,4 +1,4 @@
--- ЛР 5. Справочные данные (те же id, что в JSON ЛР 4).
+
 insert into public.tags (id, name)
 values
   ('study', 'Учёба'),

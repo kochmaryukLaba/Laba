@@ -1,5 +1,3 @@
--- ЛР 5. Схема Task Tracker: публичный справочник тегов и личные задачи.
--- Применяется один раз в SQL Editor, затем выполняется supabase/seed.sql.
 
 create table public.tags (
   id text primary key,
@@ -43,5 +41,3 @@ on public.tags
 for select
 to anon, authenticated
 using (true);
-
--- У public.tasks в ЛР 5 нет клиентских прав и политик: личные строки закрыты до ЛР 6.
