@@ -6,6 +6,9 @@
 .app section { margin-top: 32px; }
 nav { display: flex; flex-wrap: wrap; gap: 16px; }
 nav a.active { font-weight: bold; }
+.header-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
+.auth-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.auth-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
 .task-list { display: grid; gap: 16px; margin-top: 24px; }
 .task-card { border: 1px solid #ccc; padding: 16px; }
 .task-card h2 { margin-top: 0; }

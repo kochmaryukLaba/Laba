@@ -5,21 +5,24 @@ import { useTags } from '../hooks/useTags'
 
 type TaskFormProps = {
   initialValues: TaskDraft
-  onSave: (draft: TaskDraft) => void
+  onSave: (draft: TaskDraft) => Promise<void>
   onCancel: () => void
 }
 
 export function TaskForm(props: TaskFormProps) {
   const [draft, setDraft] = useState(() => ({ ...props.initialValues }))
   const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
+  const [submitError, setSubmitError] = useState('')
 
   const { load, retry } = useTags()
   const tags = load.status === 'success' ? load.data : []
   const selectedTagExists = tags.some((tag) => tag.id === draft.tag)
   const canSave = load.status === 'success' && selectedTagExists
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending) return
     if (!canSave) {
       setError('Дождитесь справочника и выберите доступный тег.')
       return
@@ -38,56 +41,90 @@ export function TaskForm(props: TaskFormProps) {
       return
     }
     setError('')
-    props.onSave({ ...draft, title })
+    try {
+      setPending(true)
+      setSubmitError('')
+      await props.onSave({ ...draft, title })
+    } catch (err: unknown) {
+      setSubmitError(
+        err instanceof Error ? err.message : 'Не удалось сохранить запись.',
+      )
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
+    <form onSubmit={(event) => { void handleSubmit(event) }} noValidate>
       <label htmlFor="task-title">Название</label>
-      <input id="task-title" value={draft.title} required
+      <input
+        id="task-title"
+        value={draft.title}
+        disabled={pending}
+        required
         onChange={(e) => setDraft({ ...draft, title: e.target.value })}
       />
 
       <label htmlFor="task-description">Описание</label>
-      <textarea id="task-description" value={draft.description}
+      <textarea
+        id="task-description"
+        value={draft.description}
+        disabled={pending}
         onChange={(e) => setDraft({ ...draft, description: e.target.value })}
       />
 
       <label htmlFor="task-date">Срок</label>
-      <input id="task-date" type="date" value={draft.dueDate} required
+      <input
+        id="task-date"
+        type="date"
+        value={draft.dueDate}
+        disabled={pending}
+        required
         onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })}
       />
 
       <label htmlFor="task-status">Статус</label>
-      <select id="task-status" value={draft.status} onChange={(e) => {
-        const status = e.target.value
-        if (status === 'В планах' || status === 'В процессе' || status === 'Завершено') {
-          setDraft({ ...draft, status })
-        }
-      }}>
+      <select
+        id="task-status"
+        value={draft.status}
+        disabled={pending}
+        onChange={(e) => {
+          const status = e.target.value
+          if (status === 'В планах' || status === 'В процессе' || status === 'Завершено') {
+            setDraft({ ...draft, status })
+          }
+        }}
+      >
         <option value="В планах">В планах</option>
         <option value="В процессе">В процессе</option>
         <option value="Завершено">Завершено</option>
       </select>
 
       <label htmlFor="task-priority">Приоритет</label>
-      <select id="task-priority" value={draft.priority} onChange={(e) => {
-        const priority = e.target.value
-        if (priority === 'не горит' || priority === 'средний' || priority === 'горит') {
-          setDraft({ ...draft, priority })
-        }
-      }}>
+      <select
+        id="task-priority"
+        value={draft.priority}
+        disabled={pending}
+        onChange={(e) => {
+          const priority = e.target.value
+          if (priority === 'не горит' || priority === 'средний' || priority === 'горит') {
+            setDraft({ ...draft, priority })
+          }
+        }}
+      >
         <option value="не горит">не горит</option>
         <option value="средний">средний</option>
         <option value="горит">горит</option>
       </select>
 
       <label htmlFor="task-tag">Тег</label>
-      <select id="task-tag" value={draft.tag} required
-        disabled={load.status !== 'success' || tags.length === 0}
-        onChange={(event) => setDraft({
-          ...draft, tag: event.target.value,
-        })}>
+      <select
+        id="task-tag"
+        value={draft.tag}
+        required
+        disabled={pending || load.status !== 'success' || tags.length === 0}
+        onChange={(event) => setDraft({ ...draft, tag: event.target.value })}
+      >
         <option value="">Выберите тег</option>
         {draft.tag !== '' && !selectedTagExists && (
           <option value={draft.tag} disabled>
@@ -105,19 +142,22 @@ export function TaskForm(props: TaskFormProps) {
       {load.status === 'error' && (
         <div>
           <p role="alert">{load.message}</p>
-          <button type="button" onClick={retry}>Повторить</button>
+          <button type="button" onClick={retry} disabled={pending}>Повторить</button>
         </div>
       )}
       {load.status === 'success' && tags.length === 0 && (
         <div>
           <p role="status">Тегов пока нет. Сохранение недоступно.</p>
-          <button type="button" onClick={retry}>Повторить</button>
+          <button type="button" onClick={retry} disabled={pending}>Повторить</button>
         </div>
       )}
       {(load.status === 'loading' ||
         (load.status === 'success' && tags.length > 0)) && (
-        <button type="button" onClick={retry}
-          disabled={load.status === 'loading'}>
+        <button
+          type="button"
+          onClick={retry}
+          disabled={pending || load.status === 'loading'}
+        >
           Обновить справочник
         </button>
       )}
@@ -129,8 +169,13 @@ export function TaskForm(props: TaskFormProps) {
       )}
 
       {error && <p role="alert">{error}</p>}
-      <button type="submit" disabled={!canSave}>Сохранить</button>
-      <button type="button" onClick={props.onCancel}>Отмена</button>
+      {submitError && <p role="alert">{submitError}</p>}
+      <button type="submit" disabled={!canSave || pending}>
+        {pending ? 'Сохраняем…' : 'Сохранить'}
+      </button>
+      <button type="button" onClick={props.onCancel} disabled={pending}>
+        Отмена
+      </button>
     </form>
   )
 }

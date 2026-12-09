@@ -91,3 +91,43 @@ Frontend:
 7. `npm run build` проходит с проверкой TypeScript; `npm run preview` — форма читает Supabase.
 8. Git видит миграцию, seed, клиент, сервис, `package.json`, lock-файл и `.env.example`, но не видит `.env.local`.
 
+ЛР6 — авторизация и сохранение личных записей
+
+Настройки Auth (Шаг 1):
+- Вход по email и паролю: разрешён (`external.email = true`, `disable_signup = false`).
+- Подтверждение email: включено (`Confirm email = ON`, `mailer_autoconfirm = false`) — после `signUp` без сессии форма показывает инструкцию проверить почту.
+- Локальный URL Vite: `http://localhost:5173` (указать в Supabase Dashboard → Authentication → URL Configuration → Site URL / Redirect URLs).
+
+Модель доступа (Шаги 2–3, миграция `supabase/migrations/202612090001_tasks_owner_policies.sql`):
+- `public.tags`: читают все (`anon` и `authenticated` — только `SELECT`, без записи).
+- `public.tasks`: `anon` не имеет прав; `authenticated` имеет `SELECT`, `INSERT`, `UPDATE`, `DELETE` только для своих строк (`owner_id = auth.uid()`), `owner_id` заполняется значением по умолчанию `auth.uid()`, для каждой операции создана отдельная RLS-политика (`tasks select own`, `tasks insert own`, `tasks update own`, `tasks delete own`).
+
+Порядок применения новой миграции:
+1. Открыть Supabase Dashboard → SQL Editor того же проекта (миграцию ЛР 5 не изменять).
+2. Выполнить целиком `supabase/migrations/202612090001_tasks_owner_policies.sql`.
+3. Проверить: RLS на `public.tasks` включён, у `anon` прав на `tasks` нет, у `authenticated` — `SELECT`, `INSERT`, `UPDATE`, `DELETE` и 4 политики владельца; `public.tags` по-прежнему читается без входа.
+
+Frontend (Шаги 4–10):
+- `frontend/src/hooks/useAuth.ts`: состояния `checking` / `guest` / `authenticated`, синхронный callback `onAuthStateChange`, начальный `getSession()` без перезаписи более свежего события, `subscription.unsubscribe()` при размонтировании.
+- `frontend/src/pages/AuthPage.tsx`: режимы «Вход» и «Регистрация», `email` / `password` / `pending` / `error` / `message`, `signUp` с `emailRedirectTo: window.location.origin` (при отсутствии `data.session` выводит инструкцию проверить почту), `signInWithPassword` с сохранением email при ошибке.
+- `frontend/src/components/RequireAuth.tsx`: `Outlet`, ожидание при `checking`, редирект на `/auth` при `guest` с `state={{ from: location.pathname }}`.
+- `frontend/src/app/AppLayout.tsx`: отображение email текущего пользователя и кнопка «Выйти» (`supabase.auth.signOut({ scope: 'local' })`).
+- `frontend/src/services/tasks.ts`: `TaskRow`, `taskColumns`, `fromRow` / `toWrite`, `getTasks`, `createTask`, `updateTask`, `deleteTask` с `.overrideTypes<..., { merge: false }>()`.
+- `frontend/src/App.tsx`: убран `initialTasks`, загрузка задач зависит от `session.user.id`, при выходе и смене пользователя список очищается сразу; после `create` / `update` / `delete` выполняется повторная загрузка списка.
+- `TasksPage`, `NewTaskPage`, `EditTaskPage`, `TaskDetailsPage`, `TaskForm`: асинхронные контракты (`Promise<string>` / `Promise<void>`), `loading`, `pending`, `submitError`, `deleteError`, блокировка повторной отправки без потери черновика.
+
+Маршруты:
+- `/auth` — публичный (авторизованный пользователь перенаправляется на `/tasks`).
+- За `RequireAuth`: `/` → `/tasks`, `/tasks`, `/tasks/new`, `/tasks/:id`, `/tasks/:id/edit`.
+- `*` — `NotFoundPage`.
+
+Сценарий проверки двух аккаунтов A и B (Шаг 11 — выполняется вручную с реальными учётными записями, пароли в Git не сохраняются):
+1. Войти как A, создать 2 записи, обновить страницу, изменить одну, записать `id`.
+2. Выйти (список очищается, `/tasks/:id` ведёт на `/auth`), войти снова как A — изменения сохранены.
+3. Войти как B (список A не виден), создать запись B, обновить страницу.
+4. Временно из сессии B проверить: `select` по `owner_id` A → пусто; `update`/`delete` по `id` A → чужая строка не меняется; `insert` с `owner_id` A → отказ `WITH CHECK`. Удалить проверочный код.
+5. Вернуться к A — его записи не изменены, запись B не видна.
+
+
+
+
