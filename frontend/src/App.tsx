@@ -13,8 +13,10 @@ import { supabase } from './lib/supabase'
 import {
   createTask as createTaskInDb,
   deleteTask as deleteTaskInDb,
+  emptyTaskFilters,
   getTasks,
   updateTask as updateTaskInDb,
+  type TaskFilters,
 } from './services/tasks'
 import type { Task, TaskDraft } from './types/task'
 import './App.css'
@@ -22,6 +24,7 @@ import './App.css'
 type TasksResult = {
   userId: string
   attempt: number
+  filters: TaskFilters
   items: Task[]
   error: string
 }
@@ -30,6 +33,7 @@ export default function App() {
   const auth = useAuth()
   const userId = auth.status === 'authenticated' ? auth.session.user.id : null
 
+  const [appliedFilters, setAppliedFilters] = useState<TaskFilters>(emptyTaskFilters)
   const [tasksResult, setTasksResult] = useState<TasksResult | null>(null)
   const [loadAttempt, setLoadAttempt] = useState(0)
 
@@ -37,16 +41,23 @@ export default function App() {
     if (!userId) return
 
     let active = true
-    getTasks()
+    getTasks(appliedFilters)
       .then((items) => {
         if (!active) return
-        setTasksResult({ userId, attempt: loadAttempt, items, error: '' })
+        setTasksResult({
+          userId,
+          attempt: loadAttempt,
+          filters: appliedFilters,
+          items,
+          error: '',
+        })
       })
       .catch((error: unknown) => {
         if (!active) return
         setTasksResult({
           userId,
           attempt: loadAttempt,
+          filters: appliedFilters,
           items: [],
           error:
             error instanceof Error
@@ -58,15 +69,15 @@ export default function App() {
     return () => {
       active = false
     }
-  }, [userId, loadAttempt])
+  }, [userId, loadAttempt, appliedFilters])
 
+  const hasUserResult = userId !== null && tasksResult !== null && tasksResult.userId === userId
   const hasCurrentResult =
-    userId !== null &&
-    tasksResult !== null &&
-    tasksResult.userId === userId &&
-    tasksResult.attempt === loadAttempt
+    hasUserResult &&
+    tasksResult.attempt === loadAttempt &&
+    tasksResult.filters === appliedFilters
 
-  const currentTasks = hasCurrentResult ? tasksResult.items : []
+  const currentTasks = hasUserResult ? tasksResult.items : []
   const isTasksLoading = userId !== null && !hasCurrentResult
   const currentTasksError = hasCurrentResult ? tasksResult.error : ''
 
@@ -74,21 +85,29 @@ export default function App() {
     setLoadAttempt((current) => current + 1)
   }
 
-  async function reloadTasks() {
+  async function reloadTasks(filters: TaskFilters = appliedFilters) {
     if (!userId) return
-    const items = await getTasks()
-    setTasksResult({ userId, attempt: loadAttempt, items, error: '' })
+    const items = await getTasks(filters)
+    setTasksResult({
+      userId,
+      attempt: loadAttempt,
+      filters,
+      items,
+      error: '',
+    })
   }
 
   async function handleSignOut() {
     const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) throw error
     setTasksResult(null)
+    setAppliedFilters(emptyTaskFilters)
   }
 
   async function handleCreateTask(draft: TaskDraft): Promise<string> {
     const created = await createTaskInDb(draft)
-    await reloadTasks()
+    setAppliedFilters(emptyTaskFilters)
+    await reloadTasks(emptyTaskFilters)
     return created.id
   }
 
@@ -115,6 +134,8 @@ export default function App() {
                 tasks={currentTasks}
                 loading={isTasksLoading}
                 error={currentTasksError}
+                filters={appliedFilters}
+                onApplyFilters={setAppliedFilters}
                 onRetry={retryTasks}
               />
             }

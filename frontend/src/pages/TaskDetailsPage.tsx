@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import type { Task } from '../types/task'
-import { useTags } from '../hooks/useTags'
 
 type TaskDetailsPageProps = {
   tasks: Task[]
@@ -12,7 +11,6 @@ type TaskDetailsPageProps = {
 export function TaskDetailsPage({ tasks, loading, onDelete }: TaskDetailsPageProps) {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { load } = useTags()
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
 
@@ -55,12 +53,7 @@ export function TaskDetailsPage({ tasks, loading, onDelete }: TaskDetailsPagePro
       <p>Срок: {task.dueDate}</p>
       <p>Статус: {task.status}</p>
       <p>Приоритет: {task.priority}</p>
-      <p>
-        Тег:{' '}
-        {(load.status === 'success'
-          ? load.data.find((tag) => tag.id === task.tag)?.name
-          : undefined) ?? task.tag}
-      </p>
+      <p>Тег: {task.tagName}</p>
       {deleteError && <p role="alert">{deleteError}</p>}
       <Link to="/tasks">К списку задач</Link>
       <Link to={`/tasks/${task.id}/edit`}>Редактировать</Link>

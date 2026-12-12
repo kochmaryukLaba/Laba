@@ -9,7 +9,24 @@ nav a.active { font-weight: bold; }
 .header-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
 .auth-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .auth-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.filters-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+.filters-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.filters-actions {
+  display: flex;
+  gap: 8px;
+}
 .task-list { display: grid; gap: 16px; margin-top: 24px; }
+.task-list--loading { opacity: 0.6; pointer-events: none; }
 .task-card { border: 1px solid #ccc; padding: 16px; }
 .task-card h2 { margin-top: 0; }
 .task-card { overflow-wrap: anywhere; }
