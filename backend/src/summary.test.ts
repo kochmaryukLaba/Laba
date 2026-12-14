@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net'
 import { calculateTaskSummary } from './summary.js'
 import { createApp } from './index.js'
 
+// 1. Проверка пустого набора: все счётчики равны 0
 test('empty task list', () => {
   assert.deepEqual(calculateTaskSummary([], '2026-09-22'), {
     active: 0,
@@ -12,6 +13,8 @@ test('empty task list', () => {
   })
 })
 
+// 2. Граничный тест просрочки с фиксированной датой today:
+// сегодня (2026-09-22), завершённые и задачи без срока (null) не считаются просроченными
 test('today is not overdue and completed is excluded', () => {
   const result = calculateTaskSummary(
     [
@@ -25,6 +28,8 @@ test('today is not overdue and completed is excluded', () => {
   assert.deepEqual(result, { active: 3, completed: 1, overdue: 1 })
 })
 
+// 3. Проверка HTTP-входа на реальном Express-приложении (порт 0 — свободный порт ОС):
+// GET /api/health → 200, валидный POST → 200, неверные поля и битый JSON → 400, чужой kind/путь → 404
 test('HTTP endpoints: health, valid 200, invalid 400, unknown 404', async () => {
   const app = createApp()
   const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {

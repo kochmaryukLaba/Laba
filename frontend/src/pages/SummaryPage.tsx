@@ -9,6 +9,7 @@ type SummaryPageProps = {
   onRetry: () => void
 }
 
+// Три самостоятельных состояния экрана сводки: не рассчитывали (idle), загрузка (pending), результат/ошибка
 type SummaryState =
   | { status: 'idle' }
   | { status: 'pending' }
@@ -23,6 +24,8 @@ export function SummaryPage({
 }: SummaryPageProps) {
   const [state, setState] = useState<SummaryState>({ status: 'idle' })
 
+  // Сигнатура текущего списка задач: если задачи изменились через CRUD,
+  // прошлый результат помечается устаревшим (isStale), чтобы не вводить пользователя в заблуждение
   const tasksSignature = tasks
     .map((task) => `${task.id}:${task.status}:${task.dueDate}`)
     .join('|')
