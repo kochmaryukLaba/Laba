@@ -1,7 +1,36 @@
-* { box-sizing: border-box; }
+:root {
+  --noctua-bg: #efe4d4;
+  --noctua-surface: #faf4ec;
+  --noctua-surface-alt: #e6d7c3;
+  --noctua-brown: #5b3421;
+  --noctua-brown-hover: #452617;
+  --noctua-brown-soft: #7a4b34;
+  --noctua-text: #2c1b12;
+  --noctua-muted: #6e5444;
+  --noctua-border: #d2bfa8;
+  --noctua-danger: #9e2f24;
+  --noctua-danger-bg: #fbeae7;
+  --noctua-danger-border: #e3b4ae;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  font-family: Arial, sans-serif;
-  color: #202020;
-  background: #ffffff;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  color: var(--noctua-text);
+  background: var(--noctua-bg);
+}
+
+a {
+  color: var(--noctua-brown);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  color: var(--noctua-brown-hover);
 }

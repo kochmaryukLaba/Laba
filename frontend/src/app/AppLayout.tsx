@@ -36,6 +36,7 @@ export function AppLayout({ auth, onSignOut }: AppLayoutProps) {
               <>
                 <NavLink to="/tasks" end>Задачи</NavLink>
                 <NavLink to="/tasks/new">Создать</NavLink>
+                <NavLink to="/summary">Сводка</NavLink>
               </>
             ) : (
               <NavLink to="/auth">Вход</NavLink>

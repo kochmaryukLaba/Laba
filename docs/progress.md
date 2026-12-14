@@ -161,3 +161,20 @@ Frontend (Шаги 4–10):
 6. Быстро нажать «Сохранить» дважды — создаётся одна строка.
 7. Проверить удаление задачи и перезагрузку; убедиться, что используемый тег защищён `ON DELETE RESTRICT`.
 8. Проверить под аккаунтом B доступ к записям аккаунта A — чужие записи не читаются и не изменяются.
+ЛР8 — Node API и экран сводки
+
+Backend (`backend/`):
+- Создан отдельный npm-пакет (ESM, `"type": "module"`) с зависимостями `express`, `cors`, `typescript`, `tsx`, `@types/node`, `@types/express`, `@types/cors` и lock-файлом `backend/package-lock.json`.
+- Настроены `backend/tsconfig.json` (`strict: true`, `module: NodeNext`, `outDir: dist`) и скрипты `dev`, `typecheck`, `build`, `start`, `test`.
+- `backend/src/summary.ts`: типы `SummaryTask`, `TaskSummary`, класс `HttpError`, runtime-валидатор `parseSummaryBody` (проверка объекта, массива `items` до 500 элементов, допустимых статусов и календарной даты `YYYY-MM-DD` или `null`) и чистая функция `calculateTaskSummary(items, today)`.
+- `backend/src/index.ts`: CORS с `FRONTEND_ORIGIN`, `express.json({ limit: '100kb' })`, `GET /api/health` (`{ status: 'ok' }`), `POST /api/summary/:kind` (`kind === 'tasks'`), fallback `404` и общий error handler (единый JSON-конверт `400` / `404` / `500` без stack trace, включая перехват ошибок разбора JSON).
+- `backend/src/summary.test.ts`: тесты на `node:test` + `node:assert` для пустого набора, граничной даты просрочки и HTTP-входа (`200`, `400`, `404`).
+
+Frontend (`frontend/`):
+- В `frontend/.env.example` добавлена переменная `VITE_API_BASE_URL=http://localhost:3000`.
+- `frontend/src/services/summary.ts`: `getTaskSummary(items)` отправляет `POST ${VITE_API_BASE_URL}/api/summary/tasks` только с полями `{ status, dueDate }` (без `owner_id`, email и токенов) и обрабатывает недоступность API.
+- `frontend/src/pages/SummaryPage.tsx` (маршрут `/summary` под `RequireAuth`, ссылка «Сводка» в `AppLayout.tsx`): состояния `idle`, `pending`, `success` и `error`, отметка устаревшего результата при изменении списка задач.
+
+Документация и проверки:
+- Создан `docs/api.md` с контрактом маршрутов и командами проверки.
+- Проверены `backend`: `npm run typecheck`, `npm test`, `npm run build`; `frontend`: `npm run build`.

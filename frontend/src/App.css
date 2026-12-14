@@ -1,35 +1,294 @@
 .app {
   max-width: 960px;
   margin: 0 auto;
-  padding: 32px 20px;
+  padding: 28px 20px 48px;
 }
-.app section { margin-top: 32px; }
-nav { display: flex; flex-wrap: wrap; gap: 16px; }
-nav a.active { font-weight: bold; }
-.header-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
-.auth-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.auth-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+
+.app header {
+  background: var(--noctua-surface);
+  border: 1px solid var(--noctua-border);
+  border-radius: 12px;
+  padding: 18px 22px;
+  box-shadow: 0 2px 10px rgba(74, 44, 29, 0.06);
+}
+
+.app-title {
+  margin: 0 0 12px;
+  font-size: 1.45rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--noctua-brown);
+}
+
+.header-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+nav a {
+  padding: 6px 12px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-weight: 500;
+  color: var(--noctua-text);
+  background: transparent;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+nav a:hover {
+  background: var(--noctua-surface-alt);
+}
+
+nav a.active {
+  font-weight: 600;
+  color: var(--noctua-surface);
+  background: var(--noctua-brown);
+}
+
+.auth-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.92rem;
+  color: var(--noctua-muted);
+}
+
+.app section {
+  margin-top: 24px;
+  background: var(--noctua-surface);
+  border: 1px solid var(--noctua-border);
+  border-radius: 12px;
+  padding: 22px 24px;
+  box-shadow: 0 2px 10px rgba(74, 44, 29, 0.05);
+}
+
+.app section h1 {
+  margin-top: 0;
+  margin-bottom: 16px;
+  font-size: 1.5rem;
+  color: var(--noctua-brown);
+}
+
+.app section > a {
+  display: inline-block;
+  margin-right: 12px;
+  margin-bottom: 8px;
+}
+
+.auth-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+/* Формы */
+form:not(.filters-form) {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 520px;
+  margin-top: 12px;
+}
+
+label {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--noctua-brown-soft);
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  color: var(--noctua-text);
+  background: #fffdf9;
+  border: 1px solid var(--noctua-border);
+  border-radius: 8px;
+  padding: 8px 11px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--noctua-brown);
+  box-shadow: 0 0 0 3px rgba(91, 52, 33, 0.14);
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 8px;
+  padding: 8px 15px;
+  border: 1px solid var(--noctua-border);
+  background: var(--noctua-surface-alt);
+  color: var(--noctua-text);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+button:hover:not(:disabled) {
+  background: #dcc8ae;
+}
+
+button[type='submit'] {
+  background: var(--noctua-brown);
+  border-color: var(--noctua-brown);
+  color: var(--noctua-surface);
+}
+
+button[type='submit']:hover:not(:disabled) {
+  background: var(--noctua-brown-hover);
+  border-color: var(--noctua-brown-hover);
+}
+
+button:disabled,
+input:disabled,
+textarea:disabled,
+select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Панель фильтров */
 .filters-form {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
-  margin-top: 20px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  background: var(--noctua-bg);
+  border: 1px solid var(--noctua-border);
+  border-radius: 10px;
 }
+
 .filters-field {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  flex: 1 1 170px;
 }
+
 .filters-actions {
   display: flex;
   gap: 8px;
 }
-.task-list { display: grid; gap: 16px; margin-top: 24px; }
-.task-list--loading { opacity: 0.6; pointer-events: none; }
-.task-card { border: 1px solid #ccc; padding: 16px; }
-.task-card h2 { margin-top: 0; }
-.task-card { overflow-wrap: anywhere; }
+
+/* Список и карточки */
+.task-list {
+  display: grid;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.task-list--loading {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.task-card {
+  background: #fffdf9;
+  border: 1px solid var(--noctua-border);
+  border-left: 5px solid var(--noctua-brown);
+  border-radius: 10px;
+  padding: 16px 18px;
+  overflow-wrap: anywhere;
+  transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.task-card:hover {
+  box-shadow: 0 4px 12px rgba(74, 44, 29, 0.08);
+}
+
+.task-card h2 {
+  margin-top: 0;
+  margin-bottom: 8px;
+  font-size: 1.15rem;
+}
+
+.task-card p {
+  margin: 6px 0;
+  color: var(--noctua-muted);
+}
+
+.task-card p:first-of-type {
+  color: var(--noctua-text);
+}
+
+/* Сообщения */
+[role='alert'] {
+  color: var(--noctua-danger);
+  background: var(--noctua-danger-bg);
+  border: 1px solid var(--noctua-danger-border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  margin: 8px 0;
+}
+
+[role='status'] {
+  color: var(--noctua-brown-soft);
+  background: var(--noctua-bg);
+  border: 1px solid var(--noctua-border);
+  border-radius: 8px;
+  padding: 9px 12px;
+  margin: 8px 0;
+}
+
 @media (min-width: 760px) {
- .task-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .task-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Экран сводки */
+.summary-actions {
+  margin: 14px 0;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.summary-grid--stale {
+  opacity: 0.6;
+}
+
+.summary-stat {
+  background: #fffdf9;
+  border: 1px solid var(--noctua-border);
+  border-top: 4px solid var(--noctua-brown);
+  border-radius: 10px;
+  padding: 16px 18px;
+}
+
+.summary-stat h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  color: var(--noctua-muted);
+}
+
+.summary-value {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--noctua-brown);
 }

@@ -5,6 +5,7 @@ import { TasksPage } from './pages/TasksPage'
 import { TaskDetailsPage } from './pages/TaskDetailsPage'
 import { NewTaskPage } from './pages/NewTaskPage'
 import { EditTaskPage } from './pages/EditTaskPage'
+import { SummaryPage } from './pages/SummaryPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { AuthPage } from './pages/AuthPage'
 import { RequireAuth } from './components/RequireAuth'
@@ -161,6 +162,17 @@ export default function App() {
                 tasks={currentTasks}
                 loading={isTasksLoading}
                 onUpdate={handleUpdateTask}
+              />
+            }
+          />
+          <Route
+            path="summary"
+            element={
+              <SummaryPage
+                tasks={currentTasks}
+                loading={isTasksLoading}
+                error={currentTasksError}
+                onRetry={retryTasks}
               />
             }
           />

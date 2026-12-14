@@ -74,3 +74,41 @@ npm run preview
 4. Войти как B — задачи A не видны. Создать задачу B и обновить страницу.
 5. Временно из сессии B проверить: `select` с `owner_id` пользователя A (возвращает пусто), `update`/`delete` по `id` задачи A (чужая строка не меняется), `insert` с явно переданным `owner_id` пользователя A (отклоняется `WITH CHECK`). Удалить проверочный код.
 6. Вернуться в аккаунт A — записи A не изменены, запись B не видна.
+## Backend API и экран сводки (ЛР 8)
+
+В проекте работают два отдельных процесса:
+- **Frontend (Vite):** `http://localhost:5173`
+- **Backend (Express + TypeScript):** `http://localhost:3000`
+
+### Запуск двух процессов
+Терминал 1 — backend:
+```bash
+cd backend
+npm ci
+npm run dev
+```
+
+Терминал 2 — frontend:
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+### Проверка сборки и тестов backend
+```bash
+cd backend
+npm run typecheck
+npm test
+npm run build
+npm start
+```
+
+### Переменные окружения (ЛР 8)
+- `backend/.env.example`:
+  - `PORT=3000`
+  - `FRONTEND_ORIGIN=http://localhost:5173`
+- `frontend/.env.example` (добавить в `frontend/.env.local` и перезапустить Vite):
+  - `VITE_API_BASE_URL=http://localhost:3000`
+
+Подробный контракт API и команды проверки описаны в `docs/api.md`.
