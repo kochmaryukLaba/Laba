@@ -219,3 +219,8 @@ Frontend (`frontend/`):
 - `backend`: `npm run typecheck`, `npm test` (8/8), `npm run build` — без ошибок.
 - `frontend`: `npm run build` (`tsc -b && vite build`) — без ошибок.
 - Проверено отсутствие `service_role`, `sb_secret_`, отладочных `console.log` и `.env`-файлов в отслеживаемых файлах Git.
+
+Публичные ссылки и коммит ЛР10:
+- Коммит публикации: `617cd0f` (https://github.com/kochmaryukLaba/Laba/commit/617cd0f)
+- Frontend: https://front-2ugq.onrender.com (проверены `200` на `/` и `/tasks/123` через SPA fallback, отсутствие `localhost:3000` в бандле `/assets/index-D-MbGKzN.js`)
+- Backend: https://laba-carf.onrender.com (проверены `GET /api/health` → `200 { "status": "ok" }`, `GET /api/summary` без токена → `401`, CORS `OPTIONS` для `https://front-2ugq.onrender.com` → `204`)

@@ -3,9 +3,9 @@
 ## Репозиторий и публичные адреса
 
 - **Git-репозиторий:** https://github.com/kochmaryukLaba/Laba
-- **Frontend (Static Site):** `https://<frontend-host>` *(заполнить после деплоя)*
-- **Backend API (Web Service):** `https://<backend-host>` *(заполнить после деплоя)*
-- **Healthcheck:** `https://<backend-host>/api/health` → `200 OK` `{ "status": "ok" }`
+- **Frontend (Static Site):** https://front-2ugq.onrender.com
+- **Backend API (Web Service):** https://laba-carf.onrender.com
+- **Healthcheck:** https://laba-carf.onrender.com/api/health → `200 OK` `{ "status": "ok" }`
 
 ---
 
@@ -24,7 +24,7 @@
 **Runtime-переменные окружения (без секретов в Git):**
 - `SUPABASE_URL` — URL проекта Supabase (`https://<project>.supabase.co`)
 - `SUPABASE_PUBLISHABLE_KEY` — publishable key проекта (`service_role` / `sb_secret_` запрещены)
-- `FRONTEND_ORIGIN` — точный origin опубликованного SPA без пути и без завершающего `/` (например, `https://<frontend-host>`)
+- `FRONTEND_ORIGIN` — `https://front-2ugq.onrender.com` (точный origin опубликованного SPA без пути и без завершающего `/`)
 - `PORT` — задаётся хостингом автоматически
 
 ### 2. Frontend — Static Site (Vite SPA)
@@ -36,7 +36,7 @@
 **Build-time переменные окружения (встраиваются в клиентский JS при сборке):**
 - `VITE_SUPABASE_URL` — URL проекта Supabase
 - `VITE_SUPABASE_PUBLISHABLE_KEY` — publishable key проекта
-- `VITE_API_BASE_URL` — базовый URL опубликованного backend без завершающего `/api` (например, `https://<backend-host>`)
+- `VITE_API_BASE_URL` — `https://laba-carf.onrender.com` (базовый URL опубликованного backend без завершающего `/api`)
 
 > После изменения любой переменной `VITE_*` обязательна повторная сборка / redeploy frontend.
 
@@ -57,9 +57,9 @@
 ## Настройка Supabase Auth URLs
 
 В **Supabase Dashboard → Authentication → URL Configuration**:
-- **Site URL:** `https://<frontend-host>`
+- **Site URL:** `https://front-2ugq.onrender.com`
 - **Redirect URLs:**
-  - `https://<frontend-host>/**`
+  - `https://front-2ugq.onrender.com/**`
   - `http://localhost:5173/**`
 
 Подтверждение email (`Confirm email`) остаётся включённым.
