@@ -178,3 +178,44 @@ Frontend (`frontend/`):
 Документация и проверки:
 - Создан `docs/api.md` с контрактом маршрутов и командами проверки.
 - Проверены `backend`: `npm run typecheck`, `npm test`, `npm run build`; `frontend`: `npm run build`.
+
+ЛР9 — React, Node и Supabase в одном сценарии
+
+Backend (`backend/`):
+- Установлен `@supabase/supabase-js`, обновлён `backend/package-lock.json` и `backend/.env.example` (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `FRONTEND_ORIGIN`, `PORT`).
+- `backend/src/supabase.ts`: загрузка локального `.env` (`loadLocalEnvIfExists`), проверка обязательных переменных окружения при старте (`loadBackendConfig`, с запретом на `sb_secret_`), серверный `createAuthClient` без сохранения сессии и фабрика request-scoped клиента `createUserClient(config, token)` через опцию `accessToken: async () => token`.
+- `backend/src/auth.ts`: middleware `createRequireUser` извлекает `Authorization: Bearer ...`, проверяет JWT через `authClient.auth.getUser(token)` и сохраняет `{ token, userId }` в `res.locals.auth` только для текущего запроса; при отсутствии или ошибке токена отдаёт `401 UNAUTHORIZED`.
+- `backend/src/errors.ts`: `HttpError` с поддержкой `fields`, `mapSupabaseError` (перевод `23505` → `409`, `23503`/`23514`/`23502`/`22P02` → `400`, `42501` → `403`, остальное → `500` без раскрытия SQL).
+- `backend/src/tasks.ts`: runtime-валидатор `parseCreateTask` (без `owner_id`/`id`/`created_at`; при наличии `owner_id` возвращает `400` с `fields.owner_id`; проверка длины `title`, `status`, `priority`, календарной даты `dueDate` и обязательного описания для завершённой задачи) и `createTaskInSupabase`.
+- `backend/src/summary.ts`: удалён временный `parseSummaryBody` ЛР 8; добавлены `parseDateRange` (`from <= to`, ограничение длины периода) и `loadAllTasksForSummary` с постраничным чтением по 500 строк (`range(offset, offset + pageSize - 1)` до неполной страницы).
+- `backend/src/index.ts`: CORS разрешает `Authorization`; удалён `POST /api/summary/:kind`; добавлены `POST /api/tasks` (`201`) и `GET /api/summary` (`200`), оба защищены `requireUser`; превышение лимита тела возвращает `413 PAYLOAD_TOO_LARGE`.
+- `backend/src/summary.test.ts`: 8 тестов (чистая функция, `parseCreateTask` с отказом на `owner_id`, `parseDateRange`, `mapSupabaseError`, HTTP-проверки `health`, `401`, `404` на старый маршрут, `201`, пагинация сводки и параллельные запросы пользователей A и B без смешивания контекстов).
+
+Frontend (`frontend/`):
+- `frontend/src/lib/api.ts`: общий `apiFetch<T>` с передачей `Authorization: Bearer <accessToken>` из актуальной `Session` и класс `ApiError` (`status`, `code`, `fields`).
+- `frontend/src/services/tasks.ts`: только `createTask(draft, accessToken)` переведён на `POST /api/tasks`; `getTasks`, `updateTask`, `deleteTask` продолжают прямую работу с Supabase под RLS.
+- `frontend/src/services/summary.ts`: `getTaskSummary(accessToken, period)` вызывает `GET /api/summary` (без передачи массива задач из браузера).
+- `frontend/src/components/TaskForm.tsx` и `frontend/src/pages/SummaryPage.tsx`: отображение `fieldErrors` при `400`, сообщение об истечении сессии и кнопка «Войти снова» при `401` (без показа токена, черновик в форме сохраняется), выбор периода `from`/`to` на странице сводки.
+
+Сценарий проверки двух аккаунтов (A и B):
+1. Без `Authorization` вызвать `POST /api/tasks` и `GET /api/summary` — оба возвращают `401`.
+2. Передать случайную строку в `Authorization: Bearer ...` — `401` без stack trace.
+3. Войти как A, создать задачу через форму, убедиться в DevTools → Network, что ушёл `POST http://localhost:3000/api/tasks` с `201`.
+4. Перезагрузить страницу и проверить строку в Supabase (`owner_id` совпадает с A).
+5. Открыть `/summary` под A, нажать «Рассчитать» (`GET /api/summary`) и сверить показатели.
+6. Выйти, войти как B, создать другую задачу и получить отдельную сводку B.
+7. Отправить `POST /api/tasks` с токеном B и `owner_id` пользователя A в теле — API возвращает `400`, RLS не допускает подмену.
+8. Отправить запросы A и B почти одновременно — контексты не смешиваются, каждый получает только свои данные.
+
+ЛР10 — публикация full-stack приложения
+
+Подготовка к production:
+- `backend/src/supabase.ts` и `backend/src/index.ts`: чтение и строгая проверка `PORT` (`1..65535`), привязка к `HOST` (по умолчанию `0.0.0.0`), нормализация `FRONTEND_ORIGIN` (удаление завершающего `/`), production CORS с `methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS']` и `allowedHeaders: ['Authorization', 'Content-Type']`, надёжная проверка `isMain` через `path.resolve`.
+- `frontend/public/_redirects` и `frontend/vercel.json`: правила SPA fallback (`/* -> /index.html`) для корректного прямого открытия и обновления внутренних маршрутов (`/tasks/:id`, `/summary`).
+- `render.yaml`: Blueprint-конфигурация для публикации `backend` (Web Service) и `frontend` (Static Site) на Render.
+- `docs/deployment.md` и `README.md`: зафиксированы рабочие папки, команды сборки и запуска, runtime/build-time переменные окружения, порядок миграций Supabase, настройки Auth URLs, сценарий проверки и известные ограничения.
+
+Проверки ЛР10 (локально перед публикацией):
+- `backend`: `npm run typecheck`, `npm test` (8/8), `npm run build` — без ошибок.
+- `frontend`: `npm run build` (`tsc -b && vite build`) — без ошибок.
+- Проверено отсутствие `service_role`, `sb_secret_`, отладочных `console.log` и `.env`-файлов в отслеживаемых файлах Git.

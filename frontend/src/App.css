@@ -258,7 +258,40 @@ select:disabled {
 }
 /* Экран сводки */
 .summary-actions {
-  margin: 14px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 14px 16px;
+  background: var(--noctua-bg);
+  border: 1px solid var(--noctua-border);
+  border-radius: 10px;
+}
+
+.summary-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 0 1 170px;
+}
+
+.summary-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.summary-submit {
+  background: var(--noctua-brown);
+  border-color: var(--noctua-brown);
+  color: var(--noctua-surface);
+}
+
+.summary-submit:hover:not(:disabled) {
+  background: var(--noctua-brown-hover);
+  border-color: var(--noctua-brown-hover);
 }
 
 .summary-grid {

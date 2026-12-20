@@ -74,11 +74,28 @@ npm run preview
 4. Войти как B — задачи A не видны. Создать задачу B и обновить страницу.
 5. Временно из сессии B проверить: `select` с `owner_id` пользователя A (возвращает пусто), `update`/`delete` по `id` задачи A (чужая строка не меняется), `insert` с явно переданным `owner_id` пользователя A (отклоняется `WITH CHECK`). Удалить проверочный код.
 6. Вернуться в аккаунт A — записи A не изменены, запись B не видна.
-## Backend API и экран сводки (ЛР 8)
+## Backend API и интеграция с Supabase (ЛР 8–9)
 
 В проекте работают два отдельных процесса:
 - **Frontend (Vite):** `http://localhost:5173`
-- **Backend (Express + TypeScript):** `http://localhost:3000`
+- **Backend (Express + TypeScript + `@supabase/supabase-js`):** `http://localhost:3000`
+
+Создание задачи (`POST /api/tasks`) и личная сводка (`GET /api/summary`) идут по пути `React → Node → Supabase`:
+- Frontend передаёт `access_token` текущей сессии в заголовке `Authorization: Bearer ...`.
+- Backend проверяет токен через `authClient.auth.getUser(token)` и для каждого HTTP-запроса создаёт отдельный request-scoped клиент (`accessToken: async () => token`) с publishable key, чтобы PostgreSQL применял RLS от имени `authenticated` (`auth.uid()`).
+- Чтение списка, обновление и удаление задач продолжают работать напрямую с Supabase под RLS.
+- Временный маршрут ЛР 8 `POST /api/summary/:kind` удалён.
+
+### Переменные окружения (ЛР 9)
+- Скопировать `backend/.env.example` в `backend/.env` (не коммитится в Git) и заполнить значения проекта Supabase:
+  - `SUPABASE_URL=`
+  - `SUPABASE_PUBLISHABLE_KEY=` (только publishable key; `service_role` и secret key не используются)
+  - `FRONTEND_ORIGIN=http://localhost:5173`
+  - `PORT=3000`
+- В `frontend/.env.local` (см. `frontend/.env.example`):
+  - `VITE_SUPABASE_URL`
+  - `VITE_SUPABASE_PUBLISHABLE_KEY`
+  - `VITE_API_BASE_URL=http://localhost:3000`
 
 ### Запуск двух процессов
 Терминал 1 — backend:
@@ -104,11 +121,9 @@ npm run build
 npm start
 ```
 
-### Переменные окружения (ЛР 8)
-- `backend/.env.example`:
-  - `PORT=3000`
-  - `FRONTEND_ORIGIN=http://localhost:5173`
-- `frontend/.env.example` (добавить в `frontend/.env.local` и перезапустить Vite):
-  - `VITE_API_BASE_URL=http://localhost:3000`
+Подробный контракт API, коды ошибок и команды проверки описаны в `docs/api.md`, инструкция по публикации (ЛР 10) — в `docs/deployment.md`, а сценарий проверки двух аккаунтов — в `docs/progress.md`.
 
-Подробный контракт API и команды проверки описаны в `docs/api.md`.
+## Публикация (ЛР 10)
+- **Backend (Web Service):** рабочая папка `backend`, сборка `npm ci && npm run build`, запуск `npm start` (`node dist/index.js`, `0.0.0.0:$PORT`).
+- **Frontend (Static Site):** рабочая папка `frontend`, сборка `npm ci && npm run build`, каталог публикации `dist`, SPA fallback `/* -> /index.html`.
+- Подробные переменные окружения, настройка CORS, Supabase Auth URLs и чек-лист проверки описаны в [`docs/deployment.md`](docs/deployment.md).

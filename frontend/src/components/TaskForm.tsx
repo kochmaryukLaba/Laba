@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
+import { useNavigate } from 'react-router'
 import type { TaskDraft } from '../types/task'
 import { useTags } from '../hooks/useTags'
+import { ApiError } from '../lib/api'
+import { supabase } from '../lib/supabase'
 
 type TaskFormProps = {
   initialValues: TaskDraft
@@ -10,15 +13,23 @@ type TaskFormProps = {
 }
 
 export function TaskForm(props: TaskFormProps) {
+  const navigate = useNavigate()
   const [draft, setDraft] = useState(() => ({ ...props.initialValues }))
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [submitError, setSubmitError] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [sessionExpired, setSessionExpired] = useState(false)
 
   const { load, retry } = useTags()
   const tags = load.status === 'success' ? load.data : []
   const selectedTagExists = tags.some((tag) => tag.id === draft.tag)
   const canSave = load.status === 'success' && selectedTagExists
+
+  async function handleReLogin() {
+    await supabase.auth.signOut({ scope: 'local' })
+    navigate('/auth')
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -44,11 +55,27 @@ export function TaskForm(props: TaskFormProps) {
     try {
       setPending(true)
       setSubmitError('')
+      setFieldErrors({})
+      setSessionExpired(false)
       await props.onSave({ ...draft, title })
     } catch (err: unknown) {
-      setSubmitError(
-        err instanceof Error ? err.message : 'Не удалось сохранить запись.',
-      )
+      if (err instanceof ApiError) {
+        if (err.status === 401) {
+          setSessionExpired(true)
+          setSubmitError(
+            'Сессия истекла или недействительна. Войдите снова, чтобы сохранить задачу.',
+          )
+        } else {
+          if (err.status === 400 && err.fields) {
+            setFieldErrors(err.fields)
+          }
+          setSubmitError(err.message)
+        }
+      } else {
+        setSubmitError(
+          err instanceof Error ? err.message : 'Не удалось сохранить запись.',
+        )
+      }
     } finally {
       setPending(false)
     }
@@ -64,6 +91,7 @@ export function TaskForm(props: TaskFormProps) {
         required
         onChange={(e) => setDraft({ ...draft, title: e.target.value })}
       />
+      {fieldErrors.title && <p role="alert">{fieldErrors.title}</p>}
 
       <label htmlFor="task-description">Описание</label>
       <textarea
@@ -72,6 +100,7 @@ export function TaskForm(props: TaskFormProps) {
         disabled={pending}
         onChange={(e) => setDraft({ ...draft, description: e.target.value })}
       />
+      {fieldErrors.description && <p role="alert">{fieldErrors.description}</p>}
 
       <label htmlFor="task-date">Срок</label>
       <input
@@ -82,6 +111,7 @@ export function TaskForm(props: TaskFormProps) {
         required
         onChange={(e) => setDraft({ ...draft, dueDate: e.target.value })}
       />
+      {fieldErrors.dueDate && <p role="alert">{fieldErrors.dueDate}</p>}
 
       <label htmlFor="task-status">Статус</label>
       <select
@@ -99,6 +129,7 @@ export function TaskForm(props: TaskFormProps) {
         <option value="В процессе">В процессе</option>
         <option value="Завершено">Завершено</option>
       </select>
+      {fieldErrors.status && <p role="alert">{fieldErrors.status}</p>}
 
       <label htmlFor="task-priority">Приоритет</label>
       <select
@@ -116,6 +147,7 @@ export function TaskForm(props: TaskFormProps) {
         <option value="средний">средний</option>
         <option value="горит">горит</option>
       </select>
+      {fieldErrors.priority && <p role="alert">{fieldErrors.priority}</p>}
 
       <label htmlFor="task-tag">Тег</label>
       <select
@@ -135,6 +167,7 @@ export function TaskForm(props: TaskFormProps) {
           <option key={tag.id} value={tag.id}>{tag.name}</option>
         ))}
       </select>
+      {fieldErrors.tagId && <p role="alert">{fieldErrors.tagId}</p>}
 
       {load.status === 'loading' && (
         <p role="status">Загружаем теги…</p>
@@ -169,7 +202,16 @@ export function TaskForm(props: TaskFormProps) {
       )}
 
       {error && <p role="alert">{error}</p>}
-      {submitError && <p role="alert">{submitError}</p>}
+      {submitError && (
+        <div role="alert">
+          <p>{submitError}</p>
+          {sessionExpired && (
+            <button type="button" onClick={() => { void handleReLogin() }}>
+              Войти снова
+            </button>
+          )}
+        </div>
+      )}
       <button type="submit" disabled={!canSave || pending}>
         {pending ? 'Сохраняем…' : 'Сохранить'}
       </button>

@@ -1,48 +1,92 @@
 import express from 'express'
 import cors from 'cors'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { createRequireUser, type AuthLocals, type TokenVerifier } from './auth.js'
+import { HttpError } from './errors.js'
+import {
+  createAuthClient,
+  createUserClient,
+  loadBackendConfig,
+  loadLocalEnvIfExists,
+  type BackendConfig,
+} from './supabase.js'
 import {
   calculateTaskSummary,
-  HttpError,
-  parseSummaryBody,
+  loadAllTasksForSummary,
+  parseDateRange,
 } from './summary.js'
+import { createTaskInSupabase, parseCreateTask } from './tasks.js'
 
-export function createApp() {
+export type AppDependencies = {
+  frontendOrigin: string
+  verifyToken: TokenVerifier
+  createUserClient: (token: string) => SupabaseClient
+  summaryPageSize?: number
+}
+
+export function createProductionDependencies(config: BackendConfig): AppDependencies {
+  const authClient = createAuthClient(config)
+  return {
+    frontendOrigin: config.frontendOrigin,
+    verifyToken: async (token: string) => {
+      const { data, error } = await authClient.auth.getUser(token)
+      if (error || !data.user) return null
+      return { userId: data.user.id }
+    },
+    createUserClient: (token: string) => createUserClient(config, token),
+  }
+}
+
+export function createApp(deps: AppDependencies) {
   const app = express()
-  // Origin фронтенда берётся из окружения, чтобы не зашивать адрес в код
-  const frontendOrigin =
-    process.env.FRONTEND_ORIGIN ?? 'http://localhost:5173'
+  const requireUser = createRequireUser(deps.verifyToken)
 
-  // CORS разрешает браузеру читать ответ с другого origin, но НЕ является авторизацией
-  // (не проверяет личность пользователя и не блокирует curl/Postman)
+  // CORS разрешает браузеру читать ответ с другого origin и отправлять Authorization header,
+  // но НЕ является авторизацией (проверку личности выполняет requireUser через getUser)
   app.use(
     cors({
-      origin: frontendOrigin,
-      methods: ['GET', 'POST'],
-      allowedHeaders: ['Content-Type'],
+      origin: deps.frontendOrigin,
+      methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Authorization', 'Content-Type'],
     }),
   )
 
   // Разбирает JSON-тело в request.body и защищает сервер лимитом 100kb
   app.use(express.json({ limit: '100kb' }))
 
-  // Проверка доступности процесса: намеренно не возвращает переменные окружения и секреты
+  // Публичная проверка доступности процесса: не требует Authorization и не возвращает секреты
   app.get('/api/health', (_request, response) => {
     response.status(200).json({ status: 'ok' })
   })
 
-  // Маршрут сводки (только ЛР 8: считает по присланному набору без БД; в ЛР 9 заменится на БД)
-  app.post('/api/summary/:kind', (request, response) => {
-    if (request.params.kind !== 'tasks') {
-      throw new HttpError(404, 'NOT_FOUND', 'Вид сводки не найден')
-    }
+  // Создание основной сущности (React → Node → Supabase под RLS)
+  app.post(
+    '/api/tasks',
+    requireUser,
+    async (request, response: express.Response<unknown, AuthLocals>) => {
+      const input = parseCreateTask(request.body)
+      const { token, userId } = response.locals.auth
+      const supabase = deps.createUserClient(token)
+      const data = await createTaskInSupabase(supabase, userId, input)
+      response.status(201).json({ data })
+    },
+  )
 
-    const items = parseSummaryBody(request.body)
-    const today = new Date().toISOString().slice(0, 10)
-    const data = calculateTaskSummary(items, today)
-    // Успешный ответ всегда в едином конверте { data: ... }
-    response.status(200).json({ data })
-  })
+  // Личная сводка по БД: сервер сам читает разрешённые RLS строки и вызывает calculateTaskSummary
+  app.get(
+    '/api/summary',
+    requireUser,
+    async (request, response: express.Response<unknown, AuthLocals>) => {
+      const range = parseDateRange(request.query as Record<string, unknown>)
+      const { token } = response.locals.auth
+      const supabase = deps.createUserClient(token)
+      const items = await loadAllTasksForSummary(supabase, range, deps.summaryPageSize)
+      const data = calculateTaskSummary(items, range.today)
+      response.status(200).json({ data })
+    },
+  )
 
   // Обработчик 404: ставится строго ПОСЛЕ всех известных маршрутов и ДО error handler
   app.use((_request, response) => {
@@ -52,7 +96,7 @@ export function createApp() {
   })
 
   // Общий обработчик ошибок (4 аргумента обязательны для Express):
-  // возвращает единый JSON { error: { code, message } } и никогда не отдаёт stack trace клиенту
+  // единый JSON { error: { code, message, fields? } } без stack trace клиенту
   app.use(
     (
       error: unknown,
@@ -62,11 +106,14 @@ export function createApp() {
     ) => {
       if (error instanceof HttpError) {
         return response.status(error.status).json({
-          error: { code: error.code, message: error.message },
+          error: {
+            code: error.code,
+            message: error.message,
+            ...(error.fields ? { fields: error.fields } : {}),
+          },
         })
       }
 
-      // Перехват ошибки разбора битого JSON от express.json → отдаём 400 JSON вместо HTML
       if (
         error &&
         typeof error === 'object' &&
@@ -81,14 +128,13 @@ export function createApp() {
         })
       }
 
-      // Перехват превышения лимита 100kb от express.json
       if (
         error &&
         typeof error === 'object' &&
         'type' in error &&
         (error as { type?: unknown }).type === 'entity.too.large'
       ) {
-        return response.status(400).json({
+        return response.status(413).json({
           error: {
             code: 'PAYLOAD_TOO_LARGE',
             message: 'Тело запроса превышает допустимый размер',
@@ -96,7 +142,6 @@ export function createApp() {
         })
       }
 
-      // Непредвиденная ошибка: детали пишем только в журнал сервера, клиенту — безопасный 500
       console.error(error)
       return response.status(500).json({
         error: { code: 'INTERNAL_ERROR', message: 'Ошибка сервера' },
@@ -110,10 +155,13 @@ export function createApp() {
 // Запускаем listen только при прямом запуске файла (при импорте в тестах сервер поднимается отдельно)
 const isMain =
   process.argv[1] !== undefined &&
-  fileURLToPath(import.meta.url) === process.argv[1]
+  path.resolve(fileURLToPath(import.meta.url)) === path.resolve(process.argv[1])
 
 if (isMain) {
-  const port = Number(process.env.PORT ?? 3000)
-  const app = createApp()
-  app.listen(port, () => console.log(`API: http://localhost:${port}`))
+  loadLocalEnvIfExists()
+  const config = loadBackendConfig()
+  const app = createApp(createProductionDependencies(config))
+  app.listen(config.port, config.host, () => {
+    console.log(`API is listening on ${config.host}:${config.port}`)
+  })
 }

@@ -1,5 +1,3 @@
--- ЛР7: явное закрепление FK (ON UPDATE CASCADE, ON DELETE RESTRICT) и индексов под фильтры
-
 alter table public.tasks
   drop constraint if exists tasks_tag_id_fkey;
 

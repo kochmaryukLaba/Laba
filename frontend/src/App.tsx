@@ -10,6 +10,7 @@ import { NotFoundPage } from './pages/NotFoundPage'
 import { AuthPage } from './pages/AuthPage'
 import { RequireAuth } from './components/RequireAuth'
 import { useAuth } from './hooks/useAuth'
+import { ApiError } from './lib/api'
 import { supabase } from './lib/supabase'
 import {
   createTask as createTaskInDb,
@@ -33,6 +34,8 @@ type TasksResult = {
 export default function App() {
   const auth = useAuth()
   const userId = auth.status === 'authenticated' ? auth.session.user.id : null
+  const accessToken =
+    auth.status === 'authenticated' ? auth.session.access_token : null
 
   const [appliedFilters, setAppliedFilters] = useState<TaskFilters>(emptyTaskFilters)
   const [tasksResult, setTasksResult] = useState<TasksResult | null>(null)
@@ -106,7 +109,13 @@ export default function App() {
   }
 
   async function handleCreateTask(draft: TaskDraft): Promise<string> {
-    const created = await createTaskInDb(draft)
+    if (!accessToken) {
+      throw new ApiError(401, {
+        code: 'UNAUTHORIZED',
+        message: 'Сессия истекла. Войдите снова.',
+      })
+    }
+    const created = await createTaskInDb(draft, accessToken)
     setAppliedFilters(emptyTaskFilters)
     await reloadTasks(emptyTaskFilters)
     return created.id
@@ -169,6 +178,7 @@ export default function App() {
             path="summary"
             element={
               <SummaryPage
+                accessToken={accessToken}
                 tasks={currentTasks}
                 loading={isTasksLoading}
                 error={currentTasksError}

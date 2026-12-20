@@ -1,3 +1,4 @@
+import { apiFetch } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import type { Task, TaskDraft } from '../types/task'
 
@@ -93,16 +94,23 @@ export async function getTasks(
   return data.map(fromRow)
 }
 
-export async function createTask(draft: TaskDraft): Promise<Task> {
-  const { data, error } = await supabase
-    .from('tasks')
-    .insert(toWrite(draft))
-    .select(taskColumns)
-    .single()
-    .overrideTypes<TaskRow, { merge: false }>()
-
-  if (error) throw new Error(`Не удалось создать задачу: ${error.message}`)
-  return fromRow(data)
+// Создание задачи идёт через Node API (React → Node → Supabase под RLS)
+export async function createTask(
+  draft: TaskDraft,
+  accessToken: string,
+): Promise<Task> {
+  const row = await apiFetch<TaskRow>('/api/tasks', accessToken, {
+    method: 'POST',
+    body: JSON.stringify({
+      tagId: draft.tag,
+      title: draft.title,
+      description: draft.description,
+      status: draft.status,
+      dueDate: draft.dueDate,
+      priority: draft.priority,
+    }),
+  })
+  return fromRow(row)
 }
 
 export async function updateTask(
